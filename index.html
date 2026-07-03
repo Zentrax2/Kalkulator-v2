@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Canggih</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000;
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        #intro-screen {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 9999;
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #intro-video {
+            width: 100%; height: 100%;
+            object-fit: contain;
+            background: #000;
+        }
+        .skip-btn {
+            position: absolute; bottom: 30px; right: 30px;
+            padding: 12px 28px;
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: #fff; border-radius: 25px;
+            cursor: pointer; font-size: 14px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            z-index: 10000;
+        }
+        .skip-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
+
+        #main-app {
+            display: none;
+            min-height: 100vh; padding: 20px;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a0a2e 50%, #0a0a1a 100%);
+        }
+        #main-app.visible {
+            display: block;
+            animation: fadeIn 0.8s ease;
+        }
+        @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+        .app-header { text-align: center; padding: 20px 0 30px; }
+        .app-header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(90deg, #00d4ff, #ff00ff, #00d4ff);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer 3s linear infinite;
+        }
+        .app-header p { color: #888; margin-top: 8px; font-size: 0.95rem; }
+        @keyframes shimmer { to{background-position:200% center} }
+
+        .mode-tabs {
+            display: flex; justify-content: center;
+            gap: 10px; margin-bottom: 25px; flex-wrap: wrap;
+        }
+        .mode-tab {
+            padding: 10px 20px;
+            border: 1px solid rgba(0,212,255,0.3);
+            background: rgba(0,212,255,0.05);
+            color: #aaa; border-radius: 25px;
+            cursor: pointer; transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+        .mode-tab:hover { background: rgba(0,212,255,0.15); color: #fff; }
+        .mode-tab.active {
+            background: linear-gradient(135deg, #00d4ff, #7b2cbf);
+            color: #fff; border-color: transparent;
+            box-shadow: 0 0 20px rgba(0,212,255,0.3);
+        }
+
+        .calc-container {
+            max-width: 420px; margin: 0 auto;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px; padding: 20px;
+            backdrop-filter: blur(20px);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+        }
+
+        .display {
+            background: rgba(0,0,0,0.4);
+            border-radius: 15px; padding: 20px;
+            margin-bottom: 20px; text-align: right;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .display-history { color: #888; font-size: 0.85rem; min-height: 20px; word-break: break-all; }
+        .display-main { color: #fff; font-size: 2.5rem; font-weight: 300; margin-top: 5px; word-break: break-all; min-height: 50px; }
+
+        .buttons-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr); gap: 12px;
+        }
+        .btn {
+            padding: 18px 10px; border: none; border-radius: 15px;
+            font-size: 1.2rem; cursor: pointer;
+            transition: all 0.15s ease; font-weight: 500;
+            position: relative; overflow: hidden;
+        }
+        .btn::before {
+            content: ''; position: absolute;
+            top: 50%; left: 50%; width: 0; height: 0;
+            background: rgba(255,255,255,0.2); border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: width 0.4s, height 0.4s;
+        }
+        .btn:active::before { width: 200px; height: 200px; }
+
+        .btn-number { background: rgba(255,255,255,0.08); color: #fff; }
+        .btn-number:hover { background: rgba(255,255,255,0.15); transform: translateY(-2px); }
+        .btn-operator { background: rgba(0,212,255,0.15); color: #00d4ff; }
+        .btn-operator:hover { background: rgba(0,212,255,0.25); transform: translateY(-2px); }
+        .btn-function { background: rgba(123,44,191,0.15); color: #c77dff; font-size: 1rem; }
+        .btn-function:hover { background: rgba(123,44,191,0.25); transform: translateY(-2px); }
+        .btn-equals {
+            background: linear-gradient(135deg, #00d4ff, #7b2cbf);
+            color: #fff; grid-column: span 2;
+        }
+        .btn-equals:hover { box-shadow: 0 0 25px rgba(0,212,255,0.4); transform: translateY(-2px); }
+        .btn-clear { background: rgba(255,50,50,0.15); color: #ff4444; }
+        .btn-clear:hover { background: rgba(255,50,50,0.25); }
+        .btn-zero { grid-column: span 2; }
+
+        .scientific-grid {
+            display: none;
+            grid-template-columns: repeat(4, 1fr); gap: 12px;
+            margin-bottom: 12px;
+        }
+        .scientific-grid.visible { display: grid; }
+
+        .converter-panel {
+            display: none; max-width: 420px; margin: 0 auto;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px; padding: 25px;
+        }
+        .converter-panel.visible { display: block; }
+
+        .converter-row { margin-bottom: 20px; }
+        .converter-row label { display: block; color: #aaa; margin-bottom: 8px; font-size: 0.9rem; }
+        .converter-row select, .converter-row input {
+            width: 100%; padding: 12px 15px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px; color: #fff;
+            font-size: 1rem; outline: none;
+            transition: border-color 0.3s;
+        }
+        .converter-row select:focus, .converter-row input:focus { border-color: #00d4ff; }
+        .converter-row select option { background: #1a1a2e; }
+
+        .swap-btn {
+            display: block; margin: 15px auto;
+            padding: 10px 20px;
+            background: rgba(0,212,255,0.1);
+            border: 1px solid rgba(0,212,255,0.3);
+            color: #00d4ff; border-radius: 25px;
+            cursor: pointer; font-size: 1.2rem;
+            transition: all 0.3s;
+        }
+        .swap-btn:hover { background: rgba(0,212,255,0.2); transform: rotate(180deg); }
+
+        .convert-result {
+            background: rgba(0,212,255,0.05);
+            border: 1px solid rgba(0,212,255,0.2);
+            border-radius: 12px; padding: 20px;
+            text-align: center; margin-top: 15px;
+        }
+        .convert-result .value { font-size: 1.8rem; color: #00d4ff; font-weight: 300; }
+        .convert-result .label { color: #888; font-size: 0.85rem; margin-top: 5px; }
+
+        .history-panel {
+            display: none; max-width: 420px; margin: 0 auto;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px; padding: 25px;
+            max-height: 500px; overflow-y: auto;
+        }
+        .history-panel.visible { display: block; }
+
+        .history-item {
+            padding: 12px 15px; background: rgba(0,0,0,0.2);
+            border-radius: 10px; margin-bottom: 10px;
+            cursor: pointer; transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+        .history-item:hover { background: rgba(0,212,255,0.08); border-left-color: #00d4ff; }
+        .history-item .expr { color: #888; font-size: 0.85rem; }
+        .history-item .res { color: #fff; font-size: 1.2rem; margin-top: 3px; }
+
+        .clear-history {
+            width: 100%; padding: 12px;
+            background: rgba(255,50,50,0.1);
+            border: 1px solid rgba(255,50,50,0.3);
+            color: #ff4444; border-radius: 12px;
+            cursor: pointer; margin-top: 15px;
+            transition: all 0.3s;
+        }
+        .clear-history:hover { background: rgba(255,50,50,0.2); }
+        .empty-history { text-align: center; color: #555; padding: 40px 0; }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,212,255,0.3); border-radius: 3px; }
+
+        @media (max-width: 480px) {
+            .app-header h1 { font-size: 1.8rem; }
+            .calc-container { padding: 15px; }
+            .btn { padding: 15px 8px; font-size: 1.1rem; }
+            .display-main { font-size: 2rem; }
+        }
+
+        .particle {
+            position: fixed; width: 4px; height: 4px;
+            background: #00d4ff; border-radius: 50%;
+            pointer-events: none; opacity: 0;
+            animation: float 8s infinite;
+        }
+        @keyframes float {
+            0% { opacity: 0; transform: translateY(100vh) scale(0); }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { opacity: 0; transform: translateY(-100vh) scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="intro-screen">
+        <video id="intro-video" autoplay playsinline muted preload="auto">
+            <source src="221066.mp4" type="video/mp4">
+        </video>
+        <button class="skip-btn" onclick="skipIntro()">⏭ Lewati Intro</button>
+    </div>
+
+    <div id="main-app">
+        <div class="app-header">
+            <h1>✨ Kalkulator Canggih</h1>
+            <p>Kalkulator multifungsi dengan berbagai mode perhitungan</p>
+        </div>
+
+        <div class="mode-tabs">
+            <div class="mode-tab active" onclick="switchMode('standard',this)">📱 Standar</div>
+            <div class="mode-tab" onclick="switchMode('scientific',this)">🔬 Ilmiah</div>
+            <div class="mode-tab" onclick="switchMode('converter',this)">🔄 Konversi</div>
+            <div class="mode-tab" onclick="switchMode('history',this)">📜 Riwayat</div>
+        </div>
+
+        <div id="panel-standard" class="calc-container">
+            <div class="display">
+                <div class="display-history" id="history-display"></div>
+                <div class="display-main" id="main-display">0</div>
+            </div>
+
+            <div class="scientific-grid" id="sci-grid">
+                <button class="btn btn-function" onclick="insertFunc('sin(')">sin</button>
+                <button class="btn btn-function" onclick="insertFunc('cos(')">cos</button>
+                <button class="btn btn-function" onclick="insertFunc('tan(')">tan</button>
+                <button class="btn btn-function" onclick="insertFunc('log(')">log</button>
+                <button class="btn btn-function" onclick="insertFunc('ln(')">ln</button>
+                <button class="btn btn-function" onclick="insertFunc('sqrt(')">√</button>
+                <button class="btn btn-function" onclick="insertFunc('pow(')">xʸ</button>
+                <button class="btn btn-function" onclick="insertFunc('abs(')">|x|</button>
+                <button class="btn btn-function" onclick="insertFunc('pi')">π</button>
+                <button class="btn btn-function" onclick="insertFunc('e')">e</button>
+                <button class="btn btn-function" onclick="insertFunc('(')">(</button>
+                <button class="btn btn-function" onclick="insertFunc(')')">)</button>
+                <button class="btn btn-function" onclick="insertFunc('fact(')">n!</button>
+                <button class="btn btn-function" onclick="insertFunc('1/')">¹⁄ₓ</button>
+                <button class="btn btn-function" onclick="insertFunc('sq')">x²</button>
+                <button class="btn btn-function" onclick="insertFunc('10^')">10ˣ</button>
+            </div>
+
+            <div class="buttons-grid">
+                <button class="btn btn-clear" onclick="clearAll()">AC</button>
+                <button class="btn btn-clear" onclick="deleteLast()">⌫</button>
+                <button class="btn btn-operator" onclick="insert('%')">%</button>
+                <button class="btn btn-operator" onclick="insert('/')">÷</button>
+
+                <button class="btn btn-number" onclick="insert('7')">7</button>
+                <button class="btn btn-number" onclick="insert('8')">8</button>
+                <button class="btn btn-number" onclick="insert('9')">9</button>
+                <button class="btn btn-operator" onclick="insert('*')">×</button>
+
+                <button class="btn btn-number" onclick="insert('4')">4</button>
+                <button class="btn btn-number" onclick="insert('5')">5</button>
+                <button class="btn btn-number" onclick="insert('6')">6</button>
+                <button class="btn btn-operator" onclick="insert('-')">−</button>
+
+                <button class="btn btn-number" onclick="insert('1')">1</button>
+                <button class="btn btn-number" onclick="insert('2')">2</button>
+                <button class="btn btn-number" onclick="insert('3')">3</button>
+                <button class="btn btn-operator" onclick="insert('+')">+</button>
+
+                <button class="btn btn-number btn-zero" onclick="insert('0')">0</button>
+                <button class="btn btn-number" onclick="insert('.')">.</button>
+                <button class="btn btn-equals" onclick="calculate()">=</button>
+            </div>
+        </div>
+
+        <div id="panel-converter" class="converter-panel">
+            <div class="converter-row">
+                <label>Kategori</label>
+                <select id="conv-category" onchange="updateConverter()">
+                    <option value="length">📏 Panjang</option>
+                    <option value="weight">⚖️ Berat</option>
+                    <option value="temperature">🌡️ Suhu</option>
+                    <option value="area">📐 Luas</option>
+                    <option value="volume">💧 Volume</option>
+                    <option value="speed">🏃 Kecepatan</option>
+                    <option value="time">⏰ Waktu</option>
+                    <option value="data">💾 Data</option>
+                </select>
+            </div>
+            <div class="converter-row">
+                <label>Dari</label>
+                <select id="conv-from"></select>
+            </div>
+            <div class="converter-row">
+                <label>Nilai</label>
+                <input type="number" id="conv-input" placeholder="Masukkan nilai..." oninput="doConvert()">
+            </div>
+            <button class="swap-btn" onclick="swapUnits()">⇅</button>
+            <div class="converter-row">
+                <label>Ke</label>
+                <select id="conv-to"></select>
+            </div>
+            <div class="convert-result">
+                <div class="value" id="conv-result">0</div>
+                <div class="label" id="conv-label">Hasil konversi</div>
+            </div>
+        </div>
+
+        <div id="panel-history" class="history-panel">
+            <div id="history-list">
+                <div class="empty-history">Belum ada riwayat perhitungan</div>
+            </div>
+            <button class="clear-history" onclick="clearHistory()">🗑️ Hapus Semua Riwayat</button>
+        </div>
+    </div>
+
+    <script>
+        var introScreen = document.getElementById('intro-screen');
+        var mainApp = document.getElementById('main-app');
+        var introVideo = document.getElementById('intro-video');
+
+        introVideo.muted = true;
+        introVideo.volume = 1.0;
+
+        introVideo.addEventListener('play', function() {
+            setTimeout(function() { introVideo.muted = false; }, 100);
+        });
+
+        introVideo.addEventListener('ended', function() {
+            introScreen.style.display = 'none';
+            mainApp.classList.add('visible');
+            createParticles();
+        });
+
+        setTimeout(function() {
+            if (introScreen.style.display !== 'none') skipIntro();
+        }, 15000);
+
+        function skipIntro() {
+            introVideo.pause();
+            introScreen.style.display = 'none';
+            mainApp.classList.add('visible');
+            createParticles();
+        }
+
+        function createParticles() {
+            for (var i = 0; i < 20; i++) {
+                var p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = Math.random() * 100 + 'vw';
+                p.style.animationDelay = Math.random() * 8 + 's';
+                p.style.animationDuration = (5 + Math.random() * 5) + 's';
+                var colors = ['#00d4ff', '#ff00ff', '#7b2cbf', '#c77dff'];
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                document.body.appendChild(p);
+            }
+        }
+
+        var currentInput = '0';
+        var historyExpr = '';
+        var shouldReset = false;
+        var calculationHistory = JSON.parse(localStorage.getItem('calcHistory') || '[]');
+
+        var display = document.getElementById('main-display');
+        var historyDisplay = document.getElementById('history-display');
+
+        function updateDisplay() {
+            display.textContent = currentInput;
+            historyDisplay.textContent = historyExpr;
+        }
+
+        function insert(val) {
+            if (shouldReset) {
+                currentInput = val === '.' ? '0.' : val;
+                shouldReset = false;
+            } else {
+                if (currentInput === '0' && val !== '.') {
+                    currentInput = val;
+                } else {
+                    currentInput += val;
+                }
+            }
+            updateDisplay();
+        }
+
+        function insertFunc(func) {
+            if (shouldReset) { currentInput = ''; shouldReset = false; }
+            if (currentInput === '0') currentInput = '';
+            if (func === 'sq') currentInput += '\u00B2';
+            else if (func === '10^') currentInput += '10^';
+            else if (func === '1/') currentInput += '1/';
+            else if (func === 'pow(') currentInput += '^(';
+            else currentInput += func;
+            updateDisplay();
+        }
+
+        function clearAll() { currentInput = '0'; historyExpr = ''; updateDisplay(); }
+        function deleteLast() {
+            currentInput = currentInput.length > 1 ? currentInput.slice(0, -1) : '0';
+            updateDisplay();
+        }
+
+        function calculate() {
+            try {
+                var expr = currentInput
+                    .replace(/\u00D7/g, '*').replace(/\u00F7/g, '/').replace(/\u2212/g, '-')
+                    .replace(/\u03C0/g, 'Math.PI').replace(/e(?!\w)/g, 'Math.E')
+                    .replace(/\u00B2/g, '**2').replace(/\u221A/g, 'Math.sqrt')
+                    .replace(/sin\(/g, 'Math.sin(').replace(/cos\(/g, 'Math.cos(').replace(/tan\(/g, 'Math.tan(')
+                    .replace(/log\(/g, 'Math.log10(').replace(/ln\(/g, 'Math.log(')
+                    .replace(/abs\(/g, 'Math.abs(').replace(/fact\(/g, 'factorial(').replace(/\^/g, '**');
+
+                expr = expr.replace(/Math\.sin\(([^)]+)\)/g, function(m, p) { return 'Math.sin((' + p + ') * Math.PI / 180)'; });
+                expr = expr.replace(/Math\.cos\(([^)]+)\)/g, function(m, p) { return 'Math.cos((' + p + ') * Math.PI / 180)'; });
+                expr = expr.replace(/Math\.tan\(([^)]+)\)/g, function(m, p) { return 'Math.tan((' + p + ') * Math.PI / 180)'; });
+
+                var result = eval(expr);
+                if (!isFinite(result) || isNaN(result)) throw new Error('Invalid');
+
+                historyExpr = currentInput + ' =';
+                currentInput = formatResult(result);
+                shouldReset = true;
+                updateDisplay();
+                addToHistory(historyExpr.replace(' =', ''), currentInput);
+            } catch (e) {
+                currentInput = 'Error'; shouldReset = true; updateDisplay();
+            }
+        }
+
+        function factorial(n) {
+            if (n < 0) return NaN;
+            if (n === 0 || n === 1) return 1;
+            var r = 1;
+            for (var i = 2; i <= n; i++) r *= i;
+            return r;
+        }
+
+        function formatResult(num) {
+            if (Math.abs(num) > 1e15 || (Math.abs(num) < 1e-10 && num !== 0)) return num.toExponential(6);
+            var str = parseFloat(num.toPrecision(12)).toString();
+            return str.length > 14 ? parseFloat(num.toPrecision(10)).toString() : str;
+        }
+
+        document.addEventListener('keydown', function(e) {
+            var key = e.key;
+            if (/[0-9.]/.test(key)) insert(key);
+            else if (['+', '-', '*', '/', '%'].includes(key)) insert(key);
+            else if (key === 'Enter') { e.preventDefault(); calculate(); }
+            else if (key === 'Backspace') deleteLast();
+            else if (key === 'Escape') clearAll();
+            else if (key === '(') insert('(');
+            else if (key === ')') insert(')');
+            else if (key === '^') insert('^');
+        });
+
+        function switchMode(mode, el) {
+            document.querySelectorAll('.mode-tab').forEach(function(t) { t.classList.remove('active'); });
+            el.classList.add('active');
+            document.getElementById('panel-standard').style.display = 'none';
+            document.getElementById('panel-converter').classList.remove('visible');
+            document.getElementById('panel-history').classList.remove('visible');
+            document.getElementById('sci-grid').classList.remove('visible');
+
+            if (mode === 'standard') document.getElementById('panel-standard').style.display = 'block';
+            else if (mode === 'scientific') {
+                document.getElementById('panel-standard').style.display = 'block';
+                document.getElementById('sci-grid').classList.add('visible');
+            } else if (mode === 'converter') {
+                document.getElementById('panel-converter').classList.add('visible');
+                updateConverter();
+            } else if (mode === 'history') {
+                document.getElementById('panel-history').classList.add('visible');
+                renderHistory();
+            }
+        }
+
+        var units = {
+            length: { m: 1, km: 1000, cm: 0.01, mm: 0.001, mi: 1609.34, yd: 0.9144, ft: 0.3048, in: 0.0254, nm: 1852 },
+            weight: { kg: 1, g: 0.001, mg: 0.000001, lb: 0.453592, oz: 0.0283495, ton: 1000 },
+            temperature: { C: 'c', F: 'f', K: 'k' },
+            area: { m2: 1, km2: 1e6, cm2: 0.0001, ha: 10000, acre: 4046.86, ft2: 0.092903 },
+            volume: { l: 1, ml: 0.001, m3: 1000, gal: 3.78541, qt: 0.946353, pt: 0.473176, cup: 0.236588 },
+            speed: { ms: 1, kmh: 0.277778, mph: 0.44704, knot: 0.514444, fts: 0.3048 },
+            time: { s: 1, min: 60, h: 3600, d: 86400, wk: 604800, mo: 2.628e6, y: 3.154e7 },
+            data: { b: 1, B: 8, KB: 8192, MB: 8.389e6, GB: 8.59e9, TB: 8.796e12 }
+        };
+
+        var unitNames = {
+            length: { m: 'Meter', km: 'Kilometer', cm: 'Sentimeter', mm: 'Milimeter', mi: 'Mil', yd: 'Yard', ft: 'Kaki', in: 'Inci', nm: 'Mil Laut' },
+            weight: { kg: 'Kilogram', g: 'Gram', mg: 'Miligram', lb: 'Pon', oz: 'Ons', ton: 'Ton' },
+            temperature: { C: 'Celsius', F: 'Fahrenheit', K: 'Kelvin' },
+            area: { m2: 'Meter\u00B2', km2: 'Kilometer\u00B2', cm2: 'Sentimeter\u00B2', ha: 'Hektar', acre: 'Acre', ft2: 'Kaki\u00B2' },
+            volume: { l: 'Liter', ml: 'Mililiter', m3: 'Meter\u00B3', gal: 'Galon', qt: 'Quart', pt: 'Pint', cup: 'Cangkir' },
+            speed: { ms: 'm/s', kmh: 'km/jam', mph: 'mil/jam', knot: 'Knot', fts: 'kaki/s' },
+            time: { s: 'Detik', min: 'Menit', h: 'Jam', d: 'Hari', wk: 'Minggu', mo: 'Bulan', y: 'Tahun' },
+            data: { b: 'Bit', B: 'Byte', KB: 'Kilobyte', MB: 'Megabyte', GB: 'Gigabyte', TB: 'Terabyte' }
+        };
+
+        function updateConverter() {
+            var cat = document.getElementById('conv-category').value;
+            var fromSel = document.getElementById('conv-from');
+            var toSel = document.getElementById('conv-to');
+            var u = units[cat]; var names = unitNames[cat];
+            fromSel.innerHTML = ''; toSel.innerHTML = '';
+            Object.keys(u).forEach(function(key) {
+                fromSel.add(new Option(names[key], key));
+                toSel.add(new Option(names[key], key));
+            });
+            if (toSel.options.length > 1) toSel.selectedIndex = 1;
+            doConvert();
+        }
+
+        function doConvert() {
+            var cat = document.getElementById('conv-category').value;
+            var from = document.getElementById('conv-from').value;
+            var to = document.getElementById('conv-to').value;
+            var input = parseFloat(document.getElementById('conv-input').value);
+            var resultEl = document.getElementById('conv-result');
+            var labelEl = document.getElementById('conv-label');
+
+            if (isNaN(input)) { resultEl.textContent = '0'; labelEl.textContent = 'Hasil konversi'; return; }
+
+            var result, u = units[cat];
+            if (cat === 'temperature') {
+                var c;
+                if (from === 'C') c = input;
+                else if (from === 'F') c = (input - 32) * 5/9;
+                else if (from === 'K') c = input - 273.15;
+                if (to === 'C') result = c;
+                else if (to === 'F') result = c * 9/5 + 32;
+                else if (to === 'K') result = c + 273.15;
+            } else {
+                result = input * u[from] / u[to];
+            }
+            resultEl.textContent = formatResult(result);
+            labelEl.textContent = input + ' ' + unitNames[cat][from] + ' = ' + formatResult(result) + ' ' + unitNames[cat][to];
+        }
+
+        function swapUnits() {
+            var fromSel = document.getElementById('conv-from');
+            var toSel = document.getElementById('conv-to');
+            var temp = fromSel.value;
+            fromSel.value = toSel.value;
+            toSel.value = temp;
+            doConvert();
+        }
+
+        function addToHistory(expr, result) {
+            calculationHistory.unshift({ expr: expr, result: result, time: new Date().toLocaleString('id-ID') });
+            if (calculationHistory.length > 50) calculationHistory.pop();
+            localStorage.setItem('calcHistory', JSON.stringify(calculationHistory));
+        }
+
+        function renderHistory() {
+            var list = document.getElementById('history-list');
+            if (calculationHistory.length === 0) {
+                list.innerHTML = '<div class="empty-history">Belum ada riwayat perhitungan</div>';
+                return;
+            }
+            list.innerHTML = calculationHistory.map(function(item, i) {
+                return '<div class="history-item" onclick="useHistory(' + i + ')">' +
+                    '<div class="expr">' + item.expr + '</div>' +
+                    '<div class="res">= ' + item.result + '</div></div>';
+            }).join('');
+        }
+
+        function useHistory(index) {
+            var item = calculationHistory[index];
+            currentInput = item.result; shouldReset = true;
+            switchMode('standard', document.querySelectorAll('.mode-tab')[0]);
+            updateDisplay();
+        }
+
+        function clearHistory() {
+            calculationHistory = [];
+            localStorage.removeItem('calcHistory');
+            renderHistory();
+        }
+
+        updateConverter();
+    </script>
+</body>
+</html>
